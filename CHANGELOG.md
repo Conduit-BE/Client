@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.2-stable — 2026-12-10
+
+- Add a Windows GDK x64 compatibility profile for Bedrock 1.26.70.3.
+- Strip unnecessary debug symbols from standalone Release DLLs.
+
 ## v1.0.1 — 2026-11-16
 
 - Add Windows GDK x64 support for Minecraft Bedrock 1.26.65.1.

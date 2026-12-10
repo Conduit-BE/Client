@@ -28,6 +28,16 @@ int main() {
     require(profile && profile->build == "1.26.65.1" && profile->features.targetedReload);
     require(profile->features.screenMetrics && profile->features.nativeRenderer && profile->features.mainMenuLogo);
     require(profile->reload.uiReloadCallbackRva == 0xf20000 && profile->renderer.viewRenderRva == 0x4cb3210);
+    image.fileVersion = {1,26,70,3};
+    profile = selectCompatibility(image);
+    require(profile && profile->build == "1.26.70.3" && profile->features.targetedReload);
+    require(profile->features.screenMetrics && profile->features.nativeRenderer && profile->features.mainMenuLogo);
+    require(profile->renderer.flushTextRva == 0x61f3c70 && profile->logo.spriteDrawRva == 0x5e22900);
+    require(profile->reload.uiReloadCallbackRva == 0x1412e00 && profile->reload.frameRva == 0x11e0ca0);
+    require(profile->layout.ownerClientMap == 0x9f8 && profile->layout.clientMapValue == 0x40);
+    require(profile->layout.clientOwnerSlot == 0x1c8 && profile->layout.clientCacheSlot == 0x6c0);
+    image.fileVersion = {1,26,70,4};
+    require(!selectCompatibility(image));
     image.fileVersion = {1,26,65,2};
     require(!selectCompatibility(image));
     image.fileVersion = {1,26,62,1};

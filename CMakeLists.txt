@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ConduitClient VERSION 1.0.1 LANGUAGES C CXX)
+project(ConduitClient VERSION 1.0.2 LANGUAGES C CXX)
 
 include(CTest)
 find_package(Threads REQUIRED)
@@ -17,7 +17,7 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(nlohmann_json)
 
 function(conduit_target target)
-    target_compile_definitions(${target} PRIVATE CONDUIT_DISPLAY_VERSION="v${PROJECT_VERSION}")
+    target_compile_definitions(${target} PRIVATE CONDUIT_DISPLAY_VERSION="v${PROJECT_VERSION}-stable")
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     else()
@@ -114,6 +114,11 @@ if(WIN32)
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/standalone"
             ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/standalone")
         conduit_target(ConduitStandalone)
+        # Keep runtime unwind tables and embedded resources; omit linker/debug symbols
+        # from distribution DLLs (including those from the static MinGW runtime).
+        if(MINGW)
+            target_link_options(ConduitStandalone PRIVATE $<$<CONFIG:Release>:-Wl,-s>)
+        endif()
         if(BUILD_TESTING)
             add_executable(ConduitTitleLogoAssetTests tests/title_logo_asset_tests.cpp
                 src/standalone/title_logo_asset.cpp src/standalone/logo_resource.cpp ${CMAKE_CURRENT_BINARY_DIR}/conduit_logo.rc)
