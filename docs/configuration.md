@@ -11,7 +11,8 @@ On startup, the obsolete keys `enabled`, `resourcePackPath` and `reloadMode` are
 {
   "ui": {
     "alpha": 0.5,
-    "scale": 1.0
+    "scale": 1.0,
+    "disable_ore_ui": false
   },
   "diagnostics": {
     "factories": {
@@ -35,6 +36,15 @@ On startup, Conduit migrates the old `ui_scale` or `diagnostics.scale` to `ui.sc
 `factories.enabled` shows or hides the entire factory section. `factories.empty: false` hides factory rows only when both live roots and controls are zero. These switches affect presentation, not sampling or diagnostic logging. Viewport clipping can still omit rows to keep the panel on screen.
 
 Missing fields receive defaults; unknown fields are preserved. Invalid types or out-of-range scales fail startup with a logged error and leave the original config unchanged.
+
+## Ore UI
+
+Set `ui.disable_ore_ui` to `true` to prefer legacy JSON UI when Minecraft
+selects a screen technology. The default is `false`. This experimental option
+leaves DDUI and Ore UI routes without a native JSON UI selection path alone.
+Restart Minecraft with Conduit loaded to apply either choice because some
+routes are registered during startup. The currently verified executable
+profiles for this option are 1.26.60.5, 1.26.65.1, 1.26.70.3 and 1.26.71.1.
 
 ## Keybinds
 

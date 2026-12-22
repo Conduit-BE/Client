@@ -65,6 +65,7 @@ inline constexpr CompatibilityProfile bedrock126711{
         .touchRva = 0x621d5f0,
         .invalidateRva = 0x3059df0,
         .spriteTouchReturnRva = 0x5e4456e,
-    }
+    },
+    {.selectorRva = 0xdeff50, .bindingThunkRva = 0xef37560}
 };
 }

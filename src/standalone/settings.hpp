@@ -7,6 +7,7 @@ namespace conduit::standalone {
 struct Settings {
     DiagnosticsSettings diagnostics;
     Keybinds keybinds;
+    bool disableOreUi = false;
 };
 
 Settings loadSettings(const std::filesystem::path& file);

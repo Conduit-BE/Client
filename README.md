@@ -51,12 +51,13 @@ The project is actively developed, with more debugging, profiling, and developme
   },
   "ui": {
     "alpha": 0.5,
-    "scale": 1.0
+    "scale": 1.0,
+    "disable_ore_ui": false
   }
 }
 ```
 
-You can change any of the provided settings under `/%LOCALAPPDATA%/ConduitClient/config.json`. The reload feature also reloads the client's settings.
+You can change any of the provided settings under `/%LOCALAPPDATA%/ConduitClient/config.json`. The reload feature also reloads the client's settings. Changes to `ui.disable_ore_ui` require restarting Minecraft.
 
 ## Installation
 

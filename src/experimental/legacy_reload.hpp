@@ -9,6 +9,8 @@
 namespace conduit::experimental {
 std::unique_ptr<ReloadBackend> makeLegacyReloadBackend(const std::filesystem::path& diagnosticLog, bool automaticFrame = false);
 bool armFromObservedThread(unsigned processId, unsigned threadId);
+// Optional screen routing override. Install during standalone initialization.
+bool installOreUiOverride() noexcept;
 bool retireLegacyReloadHooks() noexcept;
 void disableLegacyReload() noexcept;
 std::string legacyReloadState();

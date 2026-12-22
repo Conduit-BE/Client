@@ -268,6 +268,23 @@ void invalidateObservedTextures(void* currentOwner) {
         " matched=" + std::to_string(locations.size()) + " invalidated=" + std::to_string(invalidated) +
         " visual_refresh=UNVERIFIED");
 }
+// The shipped screenTechStack binding uses these two enum values. Only
+// intercept Ore UI selections, leaving unknown technology values untouched.
+// See docs/reverse-engineering/1.26.71-ore-ui-selection.md.
+enum class ScreenTechStack : std::uint32_t { JsonUi = 0, OreUi = 1 };
+using ScreenTechStackSelector = ScreenTechStack (*)(void*, const void*);
+ScreenTechStackSelector originalScreenTechStack{};
+std::atomic<bool> forceJsonUi{};
+std::atomic<bool> reportedOreUiOverride{};
+ScreenTechStack selectScreenTechStack(void* registry, const void* screen) {
+    const auto selection = originalScreenTechStack(registry, screen);
+    if (!forceJsonUi.load(std::memory_order_acquire) || selection != ScreenTechStack::OreUi)
+        return selection;
+    if (!reportedOreUiOverride.exchange(true, std::memory_order_relaxed))
+        diagnostic("native_ore_ui_selection_overridden json_ui_selected");
+    return ScreenTechStack::JsonUi;
+}
+
 // Native factory and resolved-definition ABI. See 1.26.60-hover-inspector.md.
 using ControlFactory = SharedControl* (*)(void*, SharedControl*, void*, void*, void*, void*, int, bool);
 using ControlDestructor = void (*)(void*);
@@ -1080,11 +1097,44 @@ bool armFromObservedThread(unsigned processId, unsigned threadId) {
     diagnostic("live_reload_thread_observation_accepted tid=" + std::to_string(threadId));
     return true;
 }
+bool installOreUiOverride() noexcept {
+    if (!profile || !state.installed || originalScreenTechStack) return false;
+    const auto& addresses = profile->screenTechStack;
+    if (!addresses.selectorRva || !addresses.bindingThunkRva) return false;
+    constexpr std::array<unsigned char, 39> selectorPrefix{
+        0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,
+        0x48,0x83,0xec,0x28,0x48,0x89,0xd6,0x48,0x89,0xcf,0x48,0x8b,
+        0x5a,0x10,0x48,0x83,0x7a,0x18,0x10,0x49,0x89,0xd6,0x72,0x03,
+        0x4c,0x8b,0x36};
+    constexpr std::array<unsigned char, 5> thunkPrefix{0x48,0x8b,0x49,0x18,0xe9};
+    constexpr std::size_t selectorSize = 0x1f4;
+    const auto selector = state.base + addresses.selectorRva;
+    const auto thunk = state.base + addresses.bindingThunkRva;
+    DWORD64 imageBase{};
+    const auto* entry = RtlLookupFunctionEntry(selector, &imageBase, nullptr);
+    if (!entry || imageBase != state.base || entry->BeginAddress != addresses.selectorRva ||
+        entry->EndAddress - entry->BeginAddress != selectorSize ||
+        !minecraft::matchesMainExecutableCode(addresses.selectorRva, selectorPrefix) ||
+        !minecraft::matchesMainExecutableCode(addresses.bindingThunkRva, thunkPrefix) ||
+        relativeTarget(thunk + 9) != selector) return false;
+
+    auto* target = reinterpret_cast<void*>(selector);
+    if (MH_CreateHook(target, reinterpret_cast<void*>(&selectScreenTechStack),
+                      reinterpret_cast<void**>(&originalScreenTechStack)) != MH_OK) return false;
+    if (MH_EnableHook(target) != MH_OK) {
+        MH_RemoveHook(target);
+        originalScreenTechStack = nullptr;
+        return false;
+    }
+    forceJsonUi.store(true, std::memory_order_release);
+    return true;
+}
 bool retireLegacyReloadHooks() noexcept {
     disableLegacyReload();
     return !state.installed || MH_DisableHook(MH_ALL_HOOKS) == MH_OK;
 }
 void disableLegacyReload() noexcept {
+    forceJsonUi.store(false, std::memory_order_release);
     textureReloadEnabled.store(false, std::memory_order_release);
     {
         std::lock_guard lock(controlTypesMutex);

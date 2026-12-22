@@ -110,6 +110,9 @@ struct TitleLogoAddresses {
 struct TextureReloadAddresses {
     std::uintptr_t touchRva, invalidateRva, spriteTouchReturnRva;
 };
+struct ScreenTechStackAddresses {
+    std::uintptr_t selectorRva, bindingThunkRva;
+};
 struct CompatibilityProfile {
     std::string_view build;
     std::array<std::uint16_t, 4> fileVersion;
@@ -120,6 +123,7 @@ struct CompatibilityProfile {
     HookSignatures signatures;
     TitleLogoAddresses logo;
     TextureReloadAddresses textureReload{};
+    ScreenTechStackAddresses screenTechStack{};
 };
 // Select a native profile by PE architecture and file version.
 const CompatibilityProfile* selectCompatibility(const ExecutableIdentity& identity) noexcept;

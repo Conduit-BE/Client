@@ -24,6 +24,14 @@ int main() {
         try { conduit::standalone::migrateSettings(config); } catch (...) { failed = true; }
         require(failed && read(config) == "{invalid");
         fs::remove(config); conduit::standalone::migrateSettings(config); require(conduit::standalone::loadDiagnosticsSettings(config).uiScale == 1.0f);
+        require(!conduit::standalone::loadSettings(config).disableOreUi);
+        require(read(config).find("\"disable_ore_ui\": false") != std::string::npos);
+        std::ofstream(config) << R"({"ui":{"disable_ore_ui":true,"future":17}})";
+        conduit::standalone::migrateSettings(config);
+        require(conduit::standalone::loadSettings(config).disableOreUi);
+        require(read(config).find("\"future\": 17") != std::string::npos);
+        std::ofstream(config) << R"({"ui":{"disable_ore_ui":false}})";
+        require(!conduit::standalone::loadSettings(config).disableOreUi);
         const auto defaults = conduit::standalone::loadDiagnosticsSettings(config);
         require(defaults.factoriesEnabled && defaults.emptyFactories && defaults.uiAlpha == 0.5f);
         std::ofstream(config) << R"({"diagnostics":{"scale":0.7,"factories":{"enabled":true,"empty":false},"future":9}})";
@@ -42,7 +50,7 @@ int main() {
         const auto ui = conduit::standalone::loadSettings(config).diagnostics;
         require(ui.uiScale == 2.0f && ui.uiAlpha == 0.0f);
         require(read(config).find("\"future\": 13") != std::string::npos);
-        for (const auto* invalid : {R"({"ui":null})", R"({"ui":{"alpha":-0.1}})", R"({"ui":{"alpha":1.1}})", R"({"ui":{"alpha":true}})", R"({"ui":{"scale":5}})", R"({"ui_scale":0})", R"({"ui_scale":true})", R"({"diagnostics":{"scale":0}})", R"({"diagnostics":{"factories":{"empty":1}}})", R"({"diagnostics":null})"}) {
+        for (const auto* invalid : {R"({"ui":null})", R"({"ui":{"alpha":-0.1}})", R"({"ui":{"alpha":1.1}})", R"({"ui":{"alpha":true}})", R"({"ui":{"disable_ore_ui":"true"}})", R"({"ui":{"disable_ore_ui":null}})", R"({"ui":{"scale":5}})", R"({"ui_scale":0})", R"({"ui_scale":true})", R"({"diagnostics":{"scale":0}})", R"({"diagnostics":{"factories":{"empty":1}}})", R"({"diagnostics":null})"}) {
             std::ofstream(config) << invalid; failed = false;
             try { conduit::standalone::migrateSettings(config); } catch (...) { failed = true; }
             require(failed && read(config) == invalid);

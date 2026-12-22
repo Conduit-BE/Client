@@ -92,6 +92,12 @@ void initialize() noexcept {
         const auto roamingLength = GetEnvironmentVariableW(L"APPDATA", roamingData, 32768);
         const auto roaming = roamingLength && roamingLength < 32768 ? std::filesystem::path(roamingData) : std::filesystem::path{};
         auto backend = conduit::experimental::makeLegacyReloadBackend(logs / L"native-stages.log", true);
+        if (settings.disableOreUi) {
+            const bool installed = conduit::experimental::installOreUiOverride();
+            log->write(installed ? "info" : "warning", installed
+                ? "Ore UI override enabled; selecting JSON UI where the native screen selector supports it"
+                : "Ore UI override unavailable for this executable; continuing with native UI routing");
+        }
         conduit::windows::setTitleLogoGuards(&conduit::experimental::isActiveTitleView,
             &conduit::experimental::isActiveWorldView, &hasVanillaTitle);
         try {
@@ -163,6 +169,10 @@ void initialize() noexcept {
                     const auto updated = conduit::standalone::loadSettings(configFile);
                     debugStats.settings = updated.diagnostics;
                     debugStats.keybinds = updated.keybinds;
+                    // Native route registration can use the selector before reload.
+                    // Keep the startup choice until the next game launch.
+                    if (updated.disableOreUi != settings.disableOreUi)
+                        log->write("info", "ui.disable_ore_ui changed; restart Minecraft to apply it");
                     // Seed changed shortcuts before the next poll so a held key can't fire.
                     ejectKey.poll(debugStats.keybinds.eject);
                     reloadKey.poll(debugStats.keybinds.reload);

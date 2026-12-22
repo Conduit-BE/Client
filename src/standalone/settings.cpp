@@ -96,6 +96,12 @@ KeyChord parseKeyChord(std::string_view text, const char* name) {
 Settings parseSettings(const nlohmann::json& config) {
     Settings result;
     result.diagnostics = parseDiagnostics(config);
+    const auto ui = config.value("ui", nlohmann::json::object());
+    if (ui.contains("disable_ore_ui")) {
+        const auto& value = ui.at("disable_ore_ui");
+        if (!value.is_boolean()) throw std::runtime_error("ui.disable_ore_ui must be boolean");
+        result.disableOreUi = value.get<bool>();
+    }
     const auto keybinds = config.value("keybinds", nlohmann::json::object());
     if (!keybinds.is_object()) throw std::runtime_error("keybinds must be an object");
     for (std::size_t i = 0; i < bindings.size(); ++i) {
@@ -142,6 +148,7 @@ void migrateSettings(const std::filesystem::path& file) {
     auto& ui = settings["ui"];
     ui["alpha"] = diagnostics.uiAlpha;
     ui["scale"] = diagnostics.uiScale;
+    ui["disable_ore_ui"] = parsed.disableOreUi;
     settings.erase("ui_scale");
     section.erase("scale");
     auto& factories = section["factories"];
