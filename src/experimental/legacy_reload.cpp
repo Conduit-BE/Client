@@ -23,6 +23,7 @@
 #include <mutex>
 #include <new>
 #include <sstream>
+#include <set>
 #include <stdexcept>
 #include <string_view>
 #include <unordered_map>
@@ -139,6 +140,135 @@ bool readAt(std::uintptr_t object, std::size_t offset, void* output, std::size_t
 std::uintptr_t readPointerAt(std::uintptr_t object, std::size_t offset = 0) noexcept {
     std::uintptr_t result{};
     return readAt(object, offset, &result, sizeof(result)) ? result : 0;
+}
+// 1.26.70.3 only. See docs/reverse-engineering/1.26.70-ui-texture-reload.md.
+// This experiment tracks the game's own mounted sprite locations, without
+// retaining the render context, game strings, or pointers into the cache.
+constexpr std::uintptr_t textureTouchRva = 0x61f8140;
+constexpr std::uintptr_t textureInvalidateRva = 0x3034930;
+constexpr std::uintptr_t spriteTouchReturnRva = 0x5e1f0be;
+constexpr std::size_t ownerTextureGroup = 0x6c8, ownerTextureControl = 0x6d0;
+constexpr std::size_t groupTextureTree = 0x1a8, groupTextureCount = 0x1b0;
+constexpr std::size_t textureNodeLocation = 0x20, textureNodeSentinel = 0x19;
+constexpr std::size_t maximumTexturePath = 1024, maximumObservedTextures = 2048;
+constexpr std::size_t maximumTextureNodes = 32768;
+using TextureTouch = void (*)(void*, const void*);
+using TextureInvalidate = bool (*)(void*, const void*);
+TextureTouch originalTextureTouch{};
+std::atomic<bool> textureReloadEnabled{};
+struct ObservedTextures {
+    std::uintptr_t owner{}, group{}, control{};
+    std::set<std::string, std::less<>> paths;
+};
+thread_local ObservedTextures observedTextures;
+
+// ResourceLocation in filesystem 0, with its native MSVC string at +8.
+// Read into caller-owned storage; do not copy native owning descriptors.
+std::string_view texturePath(std::uintptr_t location, std::array<char, maximumTexturePath>& path) noexcept {
+    std::uint32_t filesystem{};
+    std::uint64_t length{}, capacity{};
+    if (!readAt(location, 0, &filesystem, sizeof(filesystem)) || filesystem != 0 ||
+        !readAt(location, 0x18, &length, sizeof(length)) || !readAt(location, 0x20, &capacity, sizeof(capacity)) ||
+        !length || length >= path.size() || length > capacity) return {};
+    const auto data = capacity < 16 ? location + 8 : readPointerAt(location, 8);
+    if (!readAt(data, 0, path.data(), static_cast<std::size_t>(length) + 1) || path[length] != '\0') return {};
+    return {path.data(), static_cast<std::size_t>(length)};
+}
+void observeSpriteTexture(void* context, const void* location) noexcept {
+    if (!textureReloadEnabled.load(std::memory_order_acquire) || !borrowedFrameOwner) return;
+    const auto owner = reinterpret_cast<std::uintptr_t>(borrowedFrameOwner);
+    const auto render = reinterpret_cast<std::uintptr_t>(context);
+    if (readPointerAt(owner) != state.base + profile->reload.ownerTableRva ||
+        readPointerAt(render) != state.base + profile->renderer.contextTableRva) return;
+    const auto group = readPointerAt(render, profile->logo.textureGroup);
+    const auto control = readPointerAt(render, profile->logo.textureGroup + sizeof(void*));
+    // The native unloadAllTextures action uses this same owner-held reference.
+    if (!group || !control || readPointerAt(owner, ownerTextureGroup) != group ||
+        readPointerAt(owner, ownerTextureControl) != control) return;
+    auto& observed = observedTextures;
+    if (observed.owner != owner || observed.group != group || observed.control != control) {
+        observed.paths.clear();
+        observed.owner = owner;
+        observed.group = group;
+        observed.control = control;
+    }
+    std::array<char, maximumTexturePath> storage{};
+    const auto path = texturePath(reinterpret_cast<std::uintptr_t>(location), storage);
+    if (path.empty() || observed.paths.size() >= maximumObservedTextures || observed.paths.contains(path)) return;
+    try { observed.paths.emplace(path); } catch (const std::bad_alloc&) {}
+}
+void observeTextureTouch(void* context, const void* location) {
+#ifdef _MSC_VER
+    const auto caller = reinterpret_cast<std::uintptr_t>(_ReturnAddress());
+#else
+    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+#endif
+    if (caller == state.base + spriteTouchReturnRva) observeSpriteTexture(context, location);
+    originalTextureTouch(context, location);
+}
+bool installTextureReload() {
+    if (profile->build != "1.26.70.3") return false;
+    constexpr std::array<unsigned char, 8> invalidatePrefix{0x41,0x57,0x41,0x56,0x56,0x57,0x53,0x48};
+    constexpr std::array<unsigned char, 8> touchPrefix{0x56,0x48,0x83,0xec,0x20,0x83,0x3a,0x0a};
+    const auto table = state.base + profile->renderer.contextTableRva;
+    if (!minecraft::matchesMainExecutableCode(textureInvalidateRva, invalidatePrefix) ||
+        !minecraft::matchesMainExecutableCode(textureTouchRva, touchPrefix) ||
+        !minecraft::matchesMainExecutableCode(profile->logo.textureGetterRva, profile->logo.getterPrefix) ||
+        readPointerAt(table, 0x100) != state.base + profile->logo.textureGetterRva ||
+        readPointerAt(table, 0x120) != state.base + textureTouchRva) return false;
+    const auto touch = reinterpret_cast<void*>(state.base + textureTouchRva);
+    if (MH_CreateHook(touch, reinterpret_cast<void*>(&observeTextureTouch), reinterpret_cast<void**>(&originalTextureTouch)) != MH_OK) return false;
+    if (MH_EnableHook(touch) != MH_OK) return false;
+    textureReloadEnabled.store(true, std::memory_order_release);
+    return true;
+}
+void invalidateObservedTextures(void* currentOwner) {
+    if (!textureReloadEnabled.load(std::memory_order_acquire)) return;
+    const auto owner = reinterpret_cast<std::uintptr_t>(currentOwner);
+    const auto& observed = observedTextures;
+    const auto group = readPointerAt(owner, ownerTextureGroup);
+    const auto control = readPointerAt(owner, ownerTextureControl);
+    if (!group || !control || observed.owner != owner || observed.group != group ||
+        observed.control != control || observed.paths.empty()) {
+        diagnostic("native_ui_texture_invalidation_skipped no_matching_observed_group"); return;
+    }
+    const auto head = readPointerAt(group, groupTextureTree);
+    const auto count = readPointerAt(group, groupTextureCount);
+    unsigned char sentinel{};
+    if (!head || count > maximumTextureNodes || !readAt(head, textureNodeSentinel, &sentinel, 1) || sentinel != 1) {
+        diagnostic("native_ui_texture_invalidation_skipped cache_guard_failed"); return;
+    }
+    // Walk the exact primary cache tree from the fresh owner reference. Validate
+    // the whole traversal before mutating; native invalidation leaves these keys
+    // in the primary tree and removes entries from the secondary cache.
+    std::vector<std::uintptr_t> pending{readPointerAt(head, 8)}, locations;
+    std::set<std::uintptr_t> visited;
+    while (!pending.empty()) {
+        const auto node = pending.back();
+        pending.pop_back();
+        if (node == head) continue;
+        if (!node || visited.size() >= count || !visited.insert(node).second ||
+            !readAt(node, textureNodeSentinel, &sentinel, 1) || sentinel != 0) {
+            diagnostic("native_ui_texture_invalidation_skipped cache_traversal_guard_failed"); return;
+        }
+        const auto location = node + textureNodeLocation;
+        std::array<char, maximumTexturePath> storage{};
+        const auto path = texturePath(location, storage);
+        if (!path.empty() && observed.paths.contains(path)) locations.push_back(location);
+        pending.push_back(readPointerAt(node, 0));
+        pending.push_back(readPointerAt(node, 0x10));
+    }
+    if (visited.size() != count) {
+        diagnostic("native_ui_texture_invalidation_skipped cache_count_mismatch"); return;
+    }
+    const auto invalidate = reinterpret_cast<TextureInvalidate>(state.base + textureInvalidateRva);
+    std::size_t invalidated = 0;
+    for (const auto location : locations) {
+        if (invalidate(reinterpret_cast<void*>(group), reinterpret_cast<const void*>(location))) ++invalidated;
+    }
+    diagnostic("native_ui_texture_invalidation observed=" + std::to_string(observed.paths.size()) +
+        " matched=" + std::to_string(locations.size()) + " invalidated=" + std::to_string(invalidated) +
+        " visual_refresh=UNVERIFIED");
 }
 // Native factory and resolved-definition ABI. See 1.26.60-hover-inspector.md.
 using ControlFactory = SharedControl* (*)(void*, SharedControl*, void*, void*, void*, void*, int, bool);
@@ -712,6 +842,9 @@ void onFrameBoundary(void* currentOwner) {
     // Single RCX method with ignored return, independently confirmed from the original code.
     injectedLoader = true;
     if (uiContext) {
+        try { invalidateObservedTextures(currentOwner); } catch (const std::bad_alloc&) {
+            diagnostic("native_ui_texture_invalidation_skipped allocation_failed");
+        }
         diagnostic("native_ui_button_callback_entered");
         // RCX/RDX are unused by this exact callback. It constructs/releases its own
         // guard/control wrapper from R8, then runs the complete native UI action.
@@ -782,6 +915,10 @@ void install(const std::filesystem::path& diagnosticLog, bool automaticFrame) {
         } catch (const std::bad_alloc&) {
             diagnostic("native_hover_types_unavailable");
         }
+    }
+    if (automaticFrame && profile->build == "1.26.70.3") {
+        diagnostic(installTextureReload() ? "experimental_ui_texture_invalidation_enabled" :
+            "experimental_ui_texture_invalidation_unavailable");
     }
     const bool screenCompatible = minecraft::matchesMainExecutableCode(profile->reload.screenNameRva, profile->signatures.screenPrefix);
     if (profile->features.screenMetrics && automaticFrame && screenCompatible &&
@@ -949,6 +1086,7 @@ bool retireLegacyReloadHooks() noexcept {
     return !state.installed || MH_DisableHook(MH_ALL_HOOKS) == MH_OK;
 }
 void disableLegacyReload() noexcept {
+    textureReloadEnabled.store(false, std::memory_order_release);
     {
         std::lock_guard lock(controlTypesMutex);
         captureControlTypes.store(false, std::memory_order_relaxed);
