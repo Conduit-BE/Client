@@ -1,146 +1,118 @@
- 
 <p align="center">
-  <img src="./assets/logo.png" alt="Conduit Client Logo">
+  <img src="assets/logo.png" alt="Conduit Client" width="420">
 </p>
 
-<h1></h1>
-
 <p align="center">
-  A DLL-based development client for Minecraft: Bedrock Edition, designed to make JSON UI development faster, easier, and more efficient.
+  <b>Develop Minecraft Bedrock JSON UI without restarting the game.</b><br>
+  Hot reload, inspect, and debug your interfaces in real time.
 </p>
 
-<div align="center">
-  <a href="https://discord.gg/bestack">
-    <img src="https://img.shields.io/discord/1402649772271210566?logo=discord&logoColor=white&color=5865F2&style=for-the-badge" alt="Discord">
-  </a>
-  <a href="https://github.com/Conduit-BE/Client">
-    <img src="https://img.shields.io/github/stars/Conduit-BE/client?style=for-the-badge" alt="GitHub Stars">
-  </a>
-</div>
+<p align="center">
+  <a href="https://github.com/Conduit-BE/Client/releases/latest"><img src="https://img.shields.io/github/v/release/Conduit-BE/Client?style=flat-square&label=release" alt="Latest release"></a>
+  <a href="https://discord.gg/bestack"><img src="https://img.shields.io/discord/1402649772271210566?logo=discord&logoColor=white&color=5865F2&style=flat-square&label=Discord" alt="Discord"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Conduit-BE/Client?style=flat-square" alt="License"></a>
+</p>
 
-<h2>Introduction</h2>
-
-**Conduit Client** is a Minecraft: Bedrock Edition DLL-based development tool that simplifies the process of creating, testing, and debugging **JSON User Interfaces**.
-
-With targeted JSON UI hot reloading, real-time diagnostics, screen detection, and native Minecraft integration, Conduit Client helps developers iterate faster without repeatedly restarting Minecraft.
-
-The project is actively developed, with more debugging, profiling, and development tools planned for future releases.
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
 ## Features
 
-- **JSON UI Hot Reload** — Reload JSON UI definitions without restarting Minecraft or rejoining a world.
-- **Developer Diagnostics** — Inspect runtime information through an in-game debug overlay.
-- **UI Hover Inspector** — Highlight the topmost visible legacy UI control and inspect its runtime properties and ancestors.
-- **Element Statistics** — Monitor runtime UI element counts and factory statistics.
+- **Hot reload** — Refresh JSON UI from active resource packs in-game.
+- **Texture reload** — Refresh observed UI textures on supported builds.
+- **Diagnostics** — View the active screen, FPS, element counts, bindings, and factory statistics.
+- **Hover inspector** — Highlight controls and inspect their properties and ancestors.
+- **Customization** — Configure shortcuts, overlay scale, and opacity.
+
+## Installation
+
+1. Download `ConduitClient.dll` from the [latest compatible release](https://github.com/Conduit-BE/Client/releases).
+2. Load the DLL using [Conduit Launcher](https://github.com/Conduit-BE/Launcher) or your preferred injector.
+3. Launch Minecraft with your development resource pack enabled.
+4. Save your changes and press **Ctrl + R**.
+
+## Compatibility
+
+This client currently supports only the Minecraft Bedrock Windows GDK version. The Android APK version is planned.
+
+| Supported executable versions |
+| :---: |
+| `1.26.60.5` · `1.26.62.1` · `1.26.63.1` · `1.26.65.1` |
+| `1.26.70.3` · `1.26.71.1` |
+
+Check the release notes for availability in published DLLs.
+
+## Keybinds
+
+| Shortcut | Action |
+| :---: | :---: |
+| `Ctrl + R` | Reload UI and configuration |
+| `F3` | Toggle diagnostics |
+| `F5` | Toggle hover inspector |
+| `Ctrl + K` | Deactivate Conduit |
 
 ## Configuration
 
+Settings are created automatically at `%LOCALAPPDATA%\ConduitClient\config.json`.
+
+<details>
+<summary>Default configuration</summary>
+
 ```json
 {
+  "ui": {
+    "alpha": 0.5,
+    "scale": 1.0
+  },
   "diagnostics": {
     "factories": {
-      "empty": true,
-      "enabled": true
+      "enabled": true,
+      "empty": true
     }
   },
   "keybinds": {
     "diagnostics": "F3",
-    "eject": "Ctrl+K",
+    "tooltip": "F5",
     "reload": "Ctrl+R",
-    "tooltip": "F5"
-  },
-  "ui": {
-    "alpha": 0.5,
-    "scale": 1.0
+    "eject": "Ctrl+K"
   }
 }
 ```
 
-You can change any of the provided settings under `/%LOCALAPPDATA%/ConduitClient/config.json`. The reload feature also reloads the client's settings.
+</details>
 
-## Installation
+Press **Ctrl + R** to apply configuration changes.
 
-1. Download the latest compatible `ConduitClient.dll` from the [latest release](https://github.com/Conduit-BE/Client/releases/latest).
-2. Configure your DLL injector to load `ConduitClient.dll`. Use the dedicated [Conduit Launcher](https://github.com/Conduit-BE/Launcher) or your own solution.
-3. Launch a supported Minecraft: Bedrock Edition version.
-4. Open a world or join a server with your resource pack enabled.
+[Configuration reference](docs/configuration.md)
 
-[Full installation, building, and troubleshooting documentation](docs/standalone-initialization.md).
+## Roadmap
 
-## Keybinds
-
-Conduit Client provides keyboard shortcuts to simplify your JSON UI development workflow.
-
-| Default keybind | Action | Description |
-|---|---|---|
-| <code>Ctrl&nbsp;+&nbsp;R</code> | Reload JSON UI and settings | Reloads mounted JSON UI definitions and applies changes to Conduit’s config. |
-| `F3` | Toggle&nbsp;Diagnostics | Shows or hides the debug overlay with screen information, UI statistics, and performance metrics. |
-| `F5` | Toggle&nbsp;UI&nbsp;Inspector | Toggles the blue highlight and tooltip for the topmost visible legacy UI control under the cursor. |
-| <code>Ctrl&nbsp;+&nbsp;K</code> | Eject Client | Deactivates Conduit Client so it can be injected again. |
-
-## Diagnostics and tooltip
-
-The in-game diagnostics overlay provides real-time information about Minecraft's UI environment and Conduit Client's operations.
-
-Available diagnostics include:
-
-- Current active screen.
-- Runtime UI element and binding count.
-- UI factory statistics and per-factory breakdown.
-- Frames per second (FPS).
-
-Press `F3` to toggle the diagnostics overlay.
-
-The hover-tooltip displays information about the most-top currently hovered UI element, showing its various properties and highlighting the element in blue.
-
-Press `F5` to toggle the hover inspector. The tooltip shows the control name, type, layer, size, position, visibility, and up to six ancestors.
-
-## Version Compatibility
-
-Each supported Minecraft version requires a verified compatibility profile containing the necessary native addresses, structures, and feature availability.
-
-**Supported Bedrock GDK x64 builds:** `1.26.60.5`, `1.26.62.1`, `1.26.63.1`, `1.26.65.1`, `1.26.70.3`, and `1.26.71.1`.
-
-## Configuration and Logs
-
-Conduit Client stores its configuration and diagnostic logs under:
-
-`%LOCALAPPDATA%\ConduitClient\`
-
-```text
-ConduitClient/
-├── config.json
-├── cache/
-│   └── logo-3d2b75a9f89f0a0c.png
-└── logs/
-    ├── standalone.log
-    ├── native-stages.log
-    └── client.log
-```
-
-### Log files
-
-- `standalone.log` — Initialization, compatibility checks, and startup errors.
-- `native-stages.log` — Native integration, dispatch operations, and internal failures.
-- `client.log` — Client operations, keyboard shortcuts, and reload admission/results.
-
-The `logs` directory is created automatically when required. The `cache` PNG is generated from the embedded DLL asset; no external PNG or resource-pack installation is required.
+| Status | Focus | Goal |
+| --- | :---: | :---: |
+| 🟢 Available | UI hot reload | Reload your JSON UI definitions without rejoining your world or server |
+| 🟢 Available | UI inspection | Inspect the hovered element or the entire screen |
+| 🟢 Available | Texture hot reload | See texture edits as soon as the UI reloads |
+| 🟡 In progress | OreUI fallback | Restore old JSON UI screens in favor of newer OreUI |
+| ⚪ Planned | Revamped client interface | Revamped interface style of the client, using a new renderer |
+| ⚪ Planned | UI optimization | Run all interfaces faster without lagging |
+| ⚪ Planned | UI crash handler | Be safe from most if not all UI related crashes |
+| ⚪ Planned | APK version support | Run Conduit Client on your phone |
+| 🔄 Ongoing | Version support | Keep Conduit compatible with new Bedrock releases |
 
 ## Development
 
-Conduit Client is actively developed with a focus on stability, performance, and developer experience.
+| Resource | Description |
+| :---: | :---: |
+| [Build & installation](docs/standalone-initialization.md) | Build and run the standalone DLL |
+| [Configuration](docs/configuration.md) | Settings, shortcuts, and logs |
+| [Reverse engineering](docs/reverse-engineering/) | Native UI research and version profiles |
 
-Useful resources:
+## License
 
-- [Standalone installation and build](docs/standalone-initialization.md)
-- [Native JSON UI reverse-engineering research](docs/reverse-engineering/1.26.60-json-ui-only-prototype.md)
-- [Development handoff](docs/development-handoff.md)
-- [Reverse-engineering tools](tools/reverse-engineering/README.md)
-- [Project guidance](AGENTS.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.txt)
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
 
-## Disclaimer
-
-Conduit Client is an independent, experimental development tool and is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft.
-
-Minecraft and Minecraft: Bedrock Edition are trademarks of their respective owners.
+Conduit is an independent development tool and is not affiliated with Mojang Studios or Microsoft.
