@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.3-stable — 2026-12-22
+
+- Add Windows GDK x64 support for Minecraft Bedrock 1.26.71.1.
+- Add UI texture invalidation alongside JSON UI hot reload on supported profiles.
+
 ## v1.0.2-stable — 2026-12-10
 
 - Add a Windows GDK x64 compatibility profile for Bedrock 1.26.70.3.
