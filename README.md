@@ -96,7 +96,7 @@ Press **Ctrl + R** to apply configuration changes.
 | 🟢 Available | UI hot reload | Reload your JSON UI definitions without rejoining your world or server |
 | 🟢 Available | UI inspection | Inspect the hovered element or the entire screen |
 | 🟢 Available | Texture hot reload | See texture edits as soon as the UI reloads |
-| 🟡&nbsp;In&nbsp;progress | OreUI fallback | Restore old JSON UI screens in favor of newer OreUI |
+| 🟡&nbsp;In&#8288;&nbsp;&#8288;progress | OreUI fallback | Restore old JSON UI screens in favor of newer OreUI |
 | ⚪ Planned | Revamped client interface | Revamped interface style of the client, using a new renderer |
 | ⚪ Planned | UI optimization | Run all interfaces faster without lagging |
 | ⚪ Planned | UI crash handler | Be safe from most if not all UI related crashes |
