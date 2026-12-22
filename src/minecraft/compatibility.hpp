@@ -107,6 +107,9 @@ struct TitleLogoAddresses {
     std::size_t spriteOwner, spriteResource, spriteImage, resourceSize, contextScene, imageWidth, imageHeight, textureGroup;
     std::array<unsigned char, 8> spritePrefix, drawPrefix, constructorPrefix, getterPrefix;
 };
+struct TextureReloadAddresses {
+    std::uintptr_t touchRva, invalidateRva, spriteTouchReturnRva;
+};
 struct CompatibilityProfile {
     std::string_view build;
     std::array<std::uint16_t, 4> fileVersion;
@@ -116,6 +119,7 @@ struct CompatibilityProfile {
     NativeLayout layout;
     HookSignatures signatures;
     TitleLogoAddresses logo;
+    TextureReloadAddresses textureReload{};
 };
 // Select a native profile by PE architecture and file version.
 const CompatibilityProfile* selectCompatibility(const ExecutableIdentity& identity) noexcept;

@@ -141,12 +141,9 @@ std::uintptr_t readPointerAt(std::uintptr_t object, std::size_t offset = 0) noex
     std::uintptr_t result{};
     return readAt(object, offset, &result, sizeof(result)) ? result : 0;
 }
-// 1.26.70.3 only. See docs/reverse-engineering/1.26.70-ui-texture-reload.md.
+// Supported texture profiles share the layout in docs/reverse-engineering/1.26.70-ui-texture-reload.md.
 // This experiment tracks the game's own mounted sprite locations, without
 // retaining the render context, game strings, or pointers into the cache.
-constexpr std::uintptr_t textureTouchRva = 0x61f8140;
-constexpr std::uintptr_t textureInvalidateRva = 0x3034930;
-constexpr std::uintptr_t spriteTouchReturnRva = 0x5e1f0be;
 constexpr std::size_t ownerTextureGroup = 0x6c8, ownerTextureControl = 0x6d0;
 constexpr std::size_t groupTextureTree = 0x1a8, groupTextureCount = 0x1b0;
 constexpr std::size_t textureNodeLocation = 0x20, textureNodeSentinel = 0x19;
@@ -203,20 +200,21 @@ void observeTextureTouch(void* context, const void* location) {
 #else
     const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
 #endif
-    if (caller == state.base + spriteTouchReturnRva) observeSpriteTexture(context, location);
+    if (caller == state.base + profile->textureReload.spriteTouchReturnRva) observeSpriteTexture(context, location);
     originalTextureTouch(context, location);
 }
 bool installTextureReload() {
-    if (profile->build != "1.26.70.3") return false;
+    const auto& texture = profile->textureReload;
+    if (!texture.touchRva || !texture.invalidateRva || !texture.spriteTouchReturnRva) return false;
     constexpr std::array<unsigned char, 8> invalidatePrefix{0x41,0x57,0x41,0x56,0x56,0x57,0x53,0x48};
     constexpr std::array<unsigned char, 8> touchPrefix{0x56,0x48,0x83,0xec,0x20,0x83,0x3a,0x0a};
     const auto table = state.base + profile->renderer.contextTableRva;
-    if (!minecraft::matchesMainExecutableCode(textureInvalidateRva, invalidatePrefix) ||
-        !minecraft::matchesMainExecutableCode(textureTouchRva, touchPrefix) ||
+    if (!minecraft::matchesMainExecutableCode(texture.invalidateRva, invalidatePrefix) ||
+        !minecraft::matchesMainExecutableCode(texture.touchRva, touchPrefix) ||
         !minecraft::matchesMainExecutableCode(profile->logo.textureGetterRva, profile->logo.getterPrefix) ||
         readPointerAt(table, 0x100) != state.base + profile->logo.textureGetterRva ||
-        readPointerAt(table, 0x120) != state.base + textureTouchRva) return false;
-    const auto touch = reinterpret_cast<void*>(state.base + textureTouchRva);
+        readPointerAt(table, 0x120) != state.base + texture.touchRva) return false;
+    const auto touch = reinterpret_cast<void*>(state.base + texture.touchRva);
     if (MH_CreateHook(touch, reinterpret_cast<void*>(&observeTextureTouch), reinterpret_cast<void**>(&originalTextureTouch)) != MH_OK) return false;
     if (MH_EnableHook(touch) != MH_OK) return false;
     textureReloadEnabled.store(true, std::memory_order_release);
@@ -261,7 +259,7 @@ void invalidateObservedTextures(void* currentOwner) {
     if (visited.size() != count) {
         diagnostic("native_ui_texture_invalidation_skipped cache_count_mismatch"); return;
     }
-    const auto invalidate = reinterpret_cast<TextureInvalidate>(state.base + textureInvalidateRva);
+    const auto invalidate = reinterpret_cast<TextureInvalidate>(state.base + profile->textureReload.invalidateRva);
     std::size_t invalidated = 0;
     for (const auto location : locations) {
         if (invalidate(reinterpret_cast<void*>(group), reinterpret_cast<const void*>(location))) ++invalidated;
@@ -365,7 +363,8 @@ bool installHoverTypeHooks() {
     const auto start = state.base + profile->logo.spriteDrawRva;
     std::string code(searchSize, '\0');
     if (!readAt(start, 0, code.data(), code.size())) return false;
-    const bool newerFactory = profile->fileVersion == std::array<std::uint16_t,4>{1,26,70,3};
+    const bool newerFactory = profile->fileVersion == std::array<std::uint16_t,4>{1,26,70,3} ||
+        profile->fileVersion == std::array<std::uint16_t,4>{1,26,71,1};
     const auto factory = newerFactory ? findHoverNativeFunction(code, start,
         "\x55\x41\x57\x41\x56\x41\x55\x41\x54\x56\x57\x53\x48\x81\xec\x38\x0a\x00\x00"
         "\x48\x8d\xac\x24\x80\x00\x00\x00\x66\x0f\x7f\xb5\xa0\x09\x00\x00"sv) : findHoverNativeFunction(code, start,
@@ -916,7 +915,7 @@ void install(const std::filesystem::path& diagnosticLog, bool automaticFrame) {
             diagnostic("native_hover_types_unavailable");
         }
     }
-    if (automaticFrame && profile->build == "1.26.70.3") {
+    if (automaticFrame && profile->textureReload.touchRva) {
         diagnostic(installTextureReload() ? "experimental_ui_texture_invalidation_enabled" :
             "experimental_ui_texture_invalidation_unavailable");
     }
